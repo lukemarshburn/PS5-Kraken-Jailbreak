@@ -23,7 +23,14 @@ CONFIG_DIR = os.path.join(ROOT, "config")
 # Use user-writable path for dns.conf to avoid permission issues
 DNS_CONF = os.path.join(tempfile.gettempdir(), "galberik_dns.conf")
 DNS_SCRIPT = os.path.join(ROOT, "scripts", "fakedns.py")
-AUTO_HEN_DEFAULT = os.path.join(ROOT, "artifacts", "aniketoshen-1400", "bootstrapper.elf")
+# nexHEN: bundled HEN is now nexHEN v1.10 (nexHEN-PS5.elf), not AniketosHEN.
+AUTO_HEN_DEFAULT = os.path.join(ROOT, "artifacts", "nexhen", "bootstrapper.elf")
+# nexHEN: HEN listeners. nexHEN has no 9048 control port and no 5055 HTTP API
+# (both are AniketosHEN's). It answers the etaHEN-compatible jailbreak on 9028
+# and runs klogsrv on 3232; either one means the daemon is up.
+HEN_PORTS = (9028, 3232)
+# nexHEN: 5055 stays probed best-effort only - absent under nexHEN, never fatal.
+HEN_HTTP_PORT = 5055
 AUTO_KSTUFF_DEFAULT = os.path.join(
     ROOT, "artifacts", "kstuff", "kstuff-ng-14.00-notf-fpkgp2-p3.elf"
 )
@@ -78,9 +85,13 @@ def shellui_reset_snapshot():
 
 
 def hen_health_shellui(timeout=0.8):
-    health = fetch_json(5055, "/api/v1/health", timeout)
+    # nexHEN: 5055/health is Aniketos-only; fall back to a plain liveness probe
+    # so callers can treat "no health API" as healthy instead of dead.
+    health = fetch_json(HEN_HTTP_PORT, "/api/v1/health", timeout)
     data = health.get("data") if isinstance(health, dict) else None
-    return bool(isinstance(data, dict) and data.get("shellui"))
+    if isinstance(data, dict):
+        return bool(data.get("shellui"))
+    return hen_alive(timeout)
 
 
 def port_open(host, port, timeout=0.5):
@@ -90,6 +101,11 @@ def port_open(host, port, timeout=0.5):
         return True
     except OSError:
         return False
+
+
+def hen_alive(timeout=0.3):
+    # nexHEN: daemon is considered up if any of its own listeners answers.
+    return any(port_open(PS5_IP, port, timeout) for port in HEN_PORTS)
 
 
 def fetch_json(port, path, timeout=0.8):
@@ -116,21 +132,30 @@ def console_state(force=False):
     5055 is the HEN HTTP API and 9048 is its control listener.  The public
     /api/v1/health endpoint reports whether ShellUI/Toolbox is actually
     connected, which distinguishes a healthy HEN from a half-started one.
+
+    nexHEN: 9048/5055 are AniketosHEN-only. nexHEN is judged on its own
+    listeners (9028 etaHEN-compatible jailbreak, 3232 klogsrv) and 5055 is
+    probed best-effort, so a healthy nexHEN never reads as "HEN not running".
     """
     now = time.time()
     with _STATE_LOCK:
         if not force and _STATE_CACHE["data"] and now - _STATE_CACHE["time"] < 1.0:
             return dict(_STATE_CACHE["data"])
-    ports = {port: port_open(PS5_IP, port, 0.25) for port in (9021, 5055, 9048)}
-    health = fetch_json(5055, "/api/v1/health", 0.8) if ports[5055] else None
+    # nexHEN: probe nexHEN ports alongside the legacy Aniketos ones.
+    ports = {port: port_open(PS5_IP, port, 0.25)
+             for port in (9021, HEN_HTTP_PORT, 9048) + HEN_PORTS}
+    health = fetch_json(HEN_HTTP_PORT, "/api/v1/health", 0.8) if ports[HEN_HTTP_PORT] else None
     health_data = health.get("data") if isinstance(health, dict) else None
     if not isinstance(health_data, dict):
         health_data = {}
     shellui = bool(health_data.get("shellui"))
     hen_http = bool(health_data)
-    hen_running = bool(ports[5055] or ports[9048] or hen_http)
+    # nexHEN: any nexHEN listener means the daemon is up.
+    hen_running = bool(ports[9028] or ports[3232] or ports[HEN_HTTP_PORT] or ports[9048] or hen_http)
     jailbroken = bool(ports[9021])
-    if jailbroken and shellui:
+    # nexHEN: without a 5055 health API, a running daemon is the best signal we have.
+    healthy = shellui or (hen_running and not hen_http)
+    if jailbroken and healthy:
         label = "jailbroken + HEN healthy"
     elif jailbroken and hen_running:
         label = "jailbroken, HEN daemon up (ShellUI not connected)"
@@ -161,6 +186,16 @@ def wait_port(host, port, seconds):
             return True
         time.sleep(0.2)
     return port_open(host, port, 0.3)
+
+
+def wait_port_any(ports, seconds):
+    # nexHEN: succeed as soon as any HEN listener opens.
+    end = time.time() + seconds
+    while time.time() < end:
+        if any(port_open(PS5_IP, port, 0.3) for port in ports):
+            return True
+        time.sleep(0.2)
+    return any(port_open(PS5_IP, port, 0.3) for port in ports)
 
 
 def resolve_bootstrapper(path):
@@ -238,9 +273,10 @@ def auto_hen_worker(force=False):
             print("[LOG] AUTO-HEN: TCP 9021 did not open", flush=True)
             set_hen_status("failed", "TCP 9021 did not open; is the jailbreak ready?")
             return
-        if not force and wait_port(PS5_IP, 9048, 0.3):
-            print("[LOG] AUTO-HEN: HEN already running (9048 open)", flush=True)
-            set_hen_status("live", "HEN already running (TCP 9048 open).")
+        # nexHEN: 9048 is Aniketos-only; ask the nexHEN listeners instead.
+        if not force and hen_alive(0.3):
+            print("[LOG] AUTO-HEN: HEN already running (9028/3232 open)", flush=True)
+            set_hen_status("live", "HEN already running (TCP 9028/3232 open).")
             return
         if AUTO_HEN:
             resolve_bootstrapper(AUTO_HEN_CLI)
@@ -253,7 +289,8 @@ def auto_hen_worker(force=False):
                 set_hen_status("kstuff", "Sending P3 kstuff (%d MB) to the PS5..." %
                                (os.path.getsize(AUTO_KSTUFF_CLI) // (1024 * 1024)))
                 send_kstuff_to_9021(AUTO_KSTUFF_CLI)
-                set_hen_status("sending", "P3 kstuff sent; sending AniketosHEN bootstrapper...")
+                # nexHEN: HEN status text names nexHEN, not AniketosHEN.
+                set_hen_status("sending", "P3 kstuff sent; sending nexHEN bootstrapper...")
             else:
                 print("[LOG] AUTO-HEN: kstuff missing (continuing): %s" % AUTO_KSTUFF_CLI, flush=True)
         with open(AUTO_HEN_CLI, "rb") as fp:
@@ -287,12 +324,13 @@ def auto_hen_worker(force=False):
             except socket.timeout:
                 continue
         sock.close()
-        if wait_port(PS5_IP, 9048, 30):
-            print("[LOG] AUTO-HEN: HEN_LIVE (TCP 9048 open)", flush=True)
-            set_hen_status("live", "HEN live (TCP 9048 open).")
+        # nexHEN: wait on the HEN's own listeners, not Aniketos' 9048.
+        if wait_port_any(HEN_PORTS, 30):
+            print("[LOG] AUTO-HEN: HEN_LIVE (TCP 9028/3232 open)", flush=True)
+            set_hen_status("live", "HEN live (TCP 9028/3232 open).")
         else:
-            print("[LOG] AUTO-HEN: sent but TCP 9048 did not open", flush=True)
-            set_hen_status("stalled", "Bootstrapper sent, but TCP 9048 did not open. Press Load HEN to retry.")
+            print("[LOG] AUTO-HEN: sent but TCP 9028/3232 did not open", flush=True)
+            set_hen_status("stalled", "Bootstrapper sent, but TCP 9028/3232 did not open. Press Load HEN to retry.")
     except Exception as exc:
         print("[LOG] AUTO-HEN: failed: %s" % exc, flush=True)
         set_hen_status("failed", "HEN send failed: %s" % exc)
@@ -354,9 +392,10 @@ def shellui_reset_worker(was_connected):
 
         up_deadline = time.time() + 75
         while time.time() < up_deadline:
-            if port_open(PS5_IP, 5055, 0.4) and hen_health_shellui(0.8):
-                print("[LOG] SHELLUI_RESET: Toolbox reconnected (shellui:true)", flush=True)
-                set_shellui_reset_status("done", "ShellUI reset — Toolbox reconnected.")
+            # nexHEN: 5055/health is optional - accept plain liveness when absent.
+            if hen_health_shellui(0.8):
+                print("[LOG] SHELLUI_RESET: HEN answered again after the reset", flush=True)
+                set_shellui_reset_status("done", "ShellUI reset — HEN answered again.")
                 return
             time.sleep(0.5)
         set_shellui_reset_status(

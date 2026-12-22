@@ -18,9 +18,14 @@ Inkjet / Kraken would not exist without the PS5 homebrew community. Thank you!
 
 ## HEN stack
 
+- **[ItsJokerZz / nexHEN](https://github.com/ItsJokerZz/nexHEN)** — **bundled
+  HEN** since the nexHEN switch (`artifacts/nexhen/bootstrapper.elf`, v1.10,
+  GPL-3.0-or-later, unmodified upstream release asset). nexHEN is built on:
+  - [ps-payload-dev](https://github.com/ps-payload-dev) — elfldr, NineS, kstuff-ng
+  - [etaHEN](https://github.com/etaHEN/etaHEN) — reference for HEN/Toolbox work
 - **[xS3Cx / AniketosHEN](https://github.com/xS3Cx/AniketosHEN)** —
-  **AlexZero** (author/maintainer) and **Andriushka.exe (`negus_fire`)**
-  (co-author/maintainer) — the HEN stack ported to 14.00 for Kraken.
+  **AlexZero** (author/maintainer) and **Andriushka.exe (`negus_fire`)** —
+  previous bundled HEN, still shipped as `artifacts/shellui-reset/` helper.
   AniketosHEN is built on:
   - [OnionHEN](https://github.com/aydencharles/onionHEN) — 麒麟 / 0xp0co & contributors
   - [etaHEN](https://github.com/LightningMods/etaHEN) — LightningMods

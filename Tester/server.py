@@ -39,7 +39,8 @@ from urllib.parse import urlsplit
 
 TESTER_DIR = pathlib.Path(__file__).resolve().parent
 ROOT = TESTER_DIR.parent
-DEFAULT_BOOTSTRAPPER = ROOT / "artifacts" / "aniketoshen-1400" / "bootstrapper.elf"
+# nexHEN: shipped bootstrapper is nexHEN v1.10 (nexHEN-PS5.elf), not AniketosHEN.
+DEFAULT_BOOTSTRAPPER = ROOT / "artifacts" / "nexhen" / "bootstrapper.elf"
 DEFAULT_CERT = ROOT / "certs" / "localhost.pem"
 LOG_DIR = TESTER_DIR / "logs"
 BOOTSTRAP_PATH = "/hen/bootstrapper.elf"

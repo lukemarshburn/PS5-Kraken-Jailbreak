@@ -330,10 +330,15 @@ function inkjetLoadHenUrl(url) {
         settled = true;
         const txt = String(xhr.responseText || '');
         const done = txt.indexOf('boot step: done') >= 0;
-        const welcome = txt.indexOf('welcome to AniketosHEN') >= 0;
+        // nexHEN: match nexHEN's bootstrapper banner instead of AniketosHEN's.
+        const welcome = txt.indexOf('welcome to AniketosHEN') >= 0 ||
+          txt.indexOf('nexHEN PS5') >= 0 ||
+          txt.indexOf('nexHEN is ready') >= 0 ||
+          txt.indexOf('is ready, it took') >= 0 ||
+          txt.indexOf('Daemon and ShellUI startup acknowledged') >= 0;
         report(`tries=${tries}|status=${xhr.status}|len=${txt.length}|done=${done ? 1 : 0}|welcome=${welcome ? 1 : 0}`);
         if (welcome || done) {
-          inkjetSetHenReady('HEN is up — welcome to AniketosHEN. Press Reload HEN to reload without re-jailbreaking.');
+          inkjetSetHenReady('HEN is up — welcome to nexHEN. Press Reload HEN to reload without re-jailbreaking.');
         } else if (xhr.status >= 200 && xhr.status < 300) {
           inkjetSetHenBusy(false);
           inkjetSetStatus('Bootstrapper sent — if HEN does not appear, press Load HEN / Reload HEN to retry.', 'busy');

@@ -40,8 +40,10 @@ How HEN loads without the server reaching the console:
 - After a successful probe (`probe757` on 14.00, or `probe1410` auto-selected on
   14.10), the page sends an HTTP GET to the console's local `socksrv` on TCP 9021:
   `http://127.0.0.1:9021/?uri=http://<PUBLIC_IP>/hen/bootstrapper.elf`
-- `socksrv` downloads the source-rebuilt `bootstrapper.elf` from the public
-  server and spawns the full AniketosHEN stack (util → daemon → Toolbox).
+- `socksrv` downloads the bundled `bootstrapper.elf` (nexHEN v1.10) from the
+  public server and spawns the HEN (Toolbox → ShellUI injection).
+- This flow does **not** send the P3 kstuff; if you want FPKG patches on 14.x,
+  send `artifacts/kstuff/kstuff-ng-14.00-notf-fpkgp2-p3.elf` to TCP 9021 first.
 - Only the PS5's **outbound** DNS/HTTPS/HTTP are needed — no NAT traversal.
 
 ## 2. Give testers these steps
@@ -59,10 +61,12 @@ How HEN loads without the server reaching the console:
    reopen User's Guide and try again; it can take several attempts.
 7. Restore DNS to Automatic afterwards if desired.
 
-> **kstuff-ng note:** the Tester server currently auto-sends only the
-> AniketosHEN bootstrapper. The optional experimental kstuff-ng no-TF payload
-> under `artifacts/kstuff/` is not auto-loaded by the Tester flow yet; see the
-> main README and `artifacts/kstuff/README.md` for its status/caveats.
+> **kstuff-ng note:** the Tester server auto-sends only the HEN bootstrapper
+> (nexHEN v1.10). The experimental kstuff-ng no-TF P3 payload under
+> `artifacts/kstuff/` is **not** auto-loaded by the Tester flow; send it to TCP
+> 9021 before pressing Load HEN if you need FPKG patches on 14.x. Without it,
+> nexHEN refuses its own 13.60-capped kstuff and FPKG stays unavailable — see
+> the main README and `artifacts/kstuff/README.md`.
 
 Tester prompt example:
 
@@ -94,7 +98,7 @@ Tracked events:
 | `userland_fail` | failure before the kernel probe (`WEAKPTR_SHAPE_FIRST`, stage stops) |
 | `stage_weak` | preload/geometry diagnostic from `arw.js` when weakptr shape fails |
 | `bootstrapper_http` | console downloaded `bootstrapper.elf` (bytes) |
-| `hen_pull` | page reports socksrv response and whether logs showed `boot step: done` / `welcome to AniketosHEN` |
+| `hen_pull` | page reports socksrv response and whether logs showed a HEN success marker (`nexHEN … is ready`, `Daemon and ShellUI startup acknowledged`, legacy `boot step: done` / `welcome to AniketosHEN`) |
 
 Primary counters: attempts, successes, **tail misses**, **candidate misses**,
 **userland failures**, bootstrapper pulls, HEN confirmations, unique testers.
@@ -141,4 +145,4 @@ Then open `https://127.0.0.1:8443/document/en/ps5/index.html` (accept cert) and
 
 - `document/en/ps5/src/poc/payload.probe757.js` — optional `HEN_AUTOLOAD_URL`
   handoff (only runs when the Tester server injects the variable).
-- `artifacts/aniketoshen-1400/bootstrapper.elf` — served bootstrapper.
+- `artifacts/nexhen/bootstrapper.elf` — served bootstrapper (nexHEN v1.10, GPL-3.0).

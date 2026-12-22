@@ -6,7 +6,7 @@
 
 ### PS5 14.00–14.10 Jailbreak
 
-**Kraken Jailbreak Chain · Web Launcher · AniketosHEN**
+**Kraken Jailbreak Chain · Web Launcher · nexHEN**
 
 <img src="assets/inkjet-1-start.jpg" alt="Inkjet launcher ready screen" width="820">
 
@@ -20,16 +20,19 @@
 > reinstall **deletes all user content** (saves, screenshots, installed games,
 > accounts).
 >
-> This is experimental software. **AniketosHEN officially supports PS5
-> 4.03–13.60**; our 14.00 / 14.10 bootstrapper is a locally patched port.
+> This is experimental software. The bundled HEN is **nexHEN v1.10**
+> (`nexHEN-PS5.elf`, GPL-3.0) — see [Switching to nexHEN](#switching-to-nexhen).
+> nexHEN is firmware-agnostic on PS5 (it needs a kernel exploit, not a
+> per-firmware port), but its **own** bundled kstuff-ng stops at 13.60, so on
+> 14.x the HEN depends on the **P3 kstuff sent just before it** by
+> `host.py`/Inkjet to reach FPKG support. Keep that order.
 > The current Kraken bootstrapper reduces the system-partition risk: it flushes
 > writes, restores `/system` and `/system_ex` read-only after writing its
 > assets, unmounts `/update` gracefully, skips the embedded `kstuff-lite` on
-> 14.x, and detects an already-running no-TF kstuff process. An optional
-> experimental `kstuff-ng` no-TF P3 payload is documented below (it is not
-> auto-loaded by Inkjet in this release). The exact cause of
-> the reported Safe Mode loops is still under investigation, so a crash or
-> hard power-cut may still leave the system unable to boot normally.
+> 14.x, and detects an already-running no-TF kstuff process. The experimental
+> `kstuff-ng` no-TF P3 payload is sent automatically on **Load HEN**. The exact
+> cause of the reported Safe Mode loops is still under investigation, so a
+> crash or hard power-cut may still leave the system unable to boot normally.
 >
 > **Before you start:** back up your saves/user data (USB drive) and keep the
 > official **PS5UPDATE.PUP** for your current firmware handy in case Safe Mode
@@ -47,8 +50,8 @@ Open **User's Guide** on a PS5 on firmware **14.00 or 14.10**, press **Jailbreak
 then press **Load HEN**. That's it:
 
 1. **Jailbreak** runs the exploit (`probe757` on 14.00, `probe1410` on 14.10).
-2. **Load HEN** starts **AniketosHEN** (`util`, `daemon`, ShellUI Toolbox and
-   the Home-screen overlay).
+2. **Load HEN** sends the experimental P3 kstuff, then starts **nexHEN v1.10**
+   (Toolbox, home-screen overlay/folders, FTP, plugins).
 
 No terminal commands on the PS5, no Android app, and no YouTube video needed.
 
@@ -75,7 +78,7 @@ No terminal commands on the PS5, no Android app, and no YouTube video needed.
   - **Fast cleanup/early exit:** tail misses finish around **round 31** instead of idling to round 192; a successful hit runs the full exploit, JIT/ELF and restore path and stops immediately after FD cleanup.
   - Cross-donor active cap16k target selection and clearer failure reasons (`tail page missed`, `tail hit but fd-table target missed`, setup/GPU failure, etc.).
   - Verified on retail PS5 14.00: a hit completed with `hit=14`, `rootFinal=1`, `jxOk=1`, `CODEEXEC=1`, `POC_DONE round=127|rounds=128`; with both donors freed in R9 a later hit completed with `hit=342`, `rootFinal=1`, `verifyOk=1`, `jxOk=1`, `CODEEXEC=1`, `POC_DONE round=131|rounds=132`, `VERDICT 82`; and after the smart-close update a run completed with `hit=3414`, `rootFinal=1`, `verifyOk=1`, `jxOk=1`, `CODEEXEC=1`, `POC_DONE round=127|rounds=128`, `VERDICT 84` (native-14 `CONSOLE_PRE smartClose=0`, `CONSOLE_DETECT verdict=slim|firstDup=14|closed=0`). The tail reclaim remains probabilistic — this improves the odds and retry speed, not a guarantee.
-- **Inkjet detects an existing jailbreak and HEN health:** reopening User’s Guide now checks TCP `9021` (jailbreak), `5055` + the public AniketosHEN health endpoint, and `9048` (HEN control). If already jailbroken, `Jailbreak` shows as active and the page offers **Load HEN** / **Reload HEN**, distinguishing healthy HEN from a daemon up but ShellUI/Toolbox not yet connected.
+- **Inkjet detects an existing jailbreak and HEN health:** reopening User’s Guide now checks TCP `9021` (jailbreak) and the HEN daemon ports. Legacy AniketosHEN is still recognised (`5055` HTTP API + health endpoint, `9048` control), and nexHEN is recognised on its own listeners (`9028` etaHEN-compatible jailbreak responder, `3232` klogsrv); the `5055` health probe is optional, so a healthy nexHEN is never misreported as dead. If already jailbroken, `Jailbreak` shows as active and the page offers **Load HEN** / **Reload HEN**.
 - **Clearer failure diagnostics:** Inkjet now reports specific failure reasons instead of just a PID/verdict.
 - **GC `EAGAIN` F.A.Q.:** documents the repeated-Guide-reload GC submission wedge and when a normal PS5 power-cycle is required.
 - **14.10** continues to use `probe1410`; the reworked probe is the 14.00 `probe757` path.
@@ -84,7 +87,9 @@ No terminal commands on the PS5, no Android app, and no YouTube video needed.
 
 ## Proof on a retail PS5 14.00
 
-Real screenshots after pressing **Jailbreak → Load HEN** in Inkjet:
+Real screenshots after pressing **Jailbreak → Load HEN** in Inkjet. These were
+captured with the previous HEN (AniketosHEN) and are kept as evidence that the
+chain boots a HEN end-to-end; nexHEN's own Toolbox replaces them.
 
 <p align="center">
   <img src="assets/proof-hen-home-14.00.jpg" alt="AniketosHEN live overlay on the PS5 14.00 Home screen" width="760">
@@ -125,8 +130,8 @@ py host.py --ip <YOUR-PC-IP>
 ```
 
 Keep this terminal open. It serves the exploit page and fake DNS to your PS5.
-On the first **Load HEN**, it automatically unpacks the bundled 8 MB
-`bootstrapper.elf.lzma` into the 46 MB bootstrapper.
+`artifacts/nexhen/bootstrapper.elf` is the HEN payload (nexHEN v1.10, ~2 MB) and
+is what **Load HEN** pushes; no unpacking step is needed for it.
 
 > If your firewall asks, allow Python on your private/LAN network.
 > Ports needed: **UDP 53** (DNS) and **TCP 443** (HTTPS page).
@@ -170,22 +175,53 @@ After 20–60 seconds the status turns green:
 ### 6. Press **Load HEN**
 
 Select **Load HEN**. On 14.x the host first sends the P3 kstuff ELF over TCP
-9021 (waiting up to ~12 seconds for installation), then sends the bootstrapper
-(about 3–4 seconds), and the status changes to:
+9021 (waiting up to ~12 seconds for installation), then sends nexHEN over the
+same port, and the status changes to:
 
 > `Bootstrapper sent — back out to Home now (Circle or PS → Home) so HEN can inject the Toolbox.`
 
 **Back out of User’s Guide to the Home screen now** (press Circle or PS → Home).
-AniketosHEN’s daemon waits until no app is running before injecting the Toolbox
-into SceShellUI; staying in User’s Guide makes it wait 45 seconds and can leave
-the overlay and Toolbox missing.
+nexHEN injects its Toolbox into SceShellUI and restarts ShellUI when it has to;
+staying in User’s Guide keeps you from seeing it.
 
-Wait a few seconds on the Home screen — you should see the AniketosHEN overlay
-and the Toolbox menu appear. If the host log shows
-`Toolbox not ready after 45 s`, User’s Guide was still open; back out to Home
-and wait, or reload HEN without re-jailbreaking while TCP 9021 is alive.
+Wait a few seconds on the Home screen — the nexHEN overlay (`Show Overlay`,
+off by default) and **Settings → ★ nexHEN Toolbox** become available. If HEN does
+not appear, the host log has `bootstrapper.txt`-equivalent output in
+`/data/nexHEN/logs/` on the console; press **Reload HEN** while TCP 9021 is
+alive, or read klog on TCP 3232.
 
-After HEN is running open **Settings → ★Debug Settings** from Home.
+After HEN is running open **Settings → ★ nexHEN Toolbox** (or the quick-menu
+entry) and **Settings → ★Debug Settings** from Home.
+
+---
+
+## Switching to nexHEN
+
+The bundled payload is **nexHEN v1.10** (`nexHEN-PS5.elf`, GPL-3.0, by
+ItsJokerZz) in place of AniketosHEN. Two rules matter:
+
+1. **Keep the kstuff ordering.** nexHEN's own bundled kstuff-ng is the stock
+   upstream v1.05 build, which only knows firmware up to 13.60 — on 14.x it
+   refuses to load. What actually provides FPKG/FSELF patching here is the
+   no-TF **P3 kstuff** that `host.py` sends seconds earlier; nexHEN then sees an
+   already-patched kernel and correctly skips its own copy. Never disable
+   `AUTO_KSTUFF` (`--no-kstuff`) or send the HEN before kstuff.
+2. **Do not load nexHEN on top of AniketosHEN.** nexHEN kills processes prefixed
+   `etaHEN`/`onion_` only, not Aniketos' daemon. One **Load HEN** per jailbreak.
+   If you already started Aniketos, power-cycle and jailbreak again.
+
+Known limitations of this build:
+
+- **FPKG launch on 14.10 is unverified.** The FPKG patch installs, but launching
+  a fake-SELF package can still fail with **CE-100096-6**; 14.10 FSELF is not
+  covered upstream yet. 14.00 is the validated target.
+- **The reload path is still Aniketos-shaped.** `artifacts/shellui-reset/shellui-toolbox.elf`
+  is Aniketos' helper and its success check is the `5055` health API, which
+  nexHEN does not expose — the button now falls back to a plain liveness probe
+  and may report failure on a healthy console. Use nexHEN's own Toolbox
+  **Reload ShellUI** / **Restart Daemon** instead.
+- Result banners are matched against Aniketos' strings plus nexHEN's; if a future
+  nexHEN changes its log text, `main.js` success detection needs the new marker.
 
 ---
 
@@ -228,18 +264,20 @@ in `artifacts/kstuff/` for reference.
   issue #89); 14.10 launch/fake-SELF is still untested. Separate 14.10 Payload
   Manager/folder-homebrew/stability gaps were reported.
 - **Automatic loading on Load HEN:** the current `host.py` sends this P3 ELF
-  raw to TCP `9021` before starting the AniketosHEN bootstrapper when **Load
-  HEN** is pressed (`--no-kstuff` disables this). The bundled bootstrapper still
-  skips its embedded kstuff-lite on 14.x. Tester/server.py and manual flows can
-  still send the ELF to TCP `9021` after **Jailbreak**, then press **Load HEN**;
-  see [`artifacts/kstuff/README.md`](artifacts/kstuff/README.md) for the manual
+  raw to TCP `9021` **before** the nexHEN bootstrapper when **Load HEN** is
+  pressed (`--no-kstuff` disables this). This order is required: nexHEN's own
+  bundled kstuff-ng is the stock 13.60-capped build and will skip itself on 14.x,
+  and nexHEN only skips it cleanly because this P3 has already patched `mprotect`.
+  Tester/server.py and manual flows can still send the ELF to TCP `9021` after
+  **Jailbreak**, then press **Load HEN**; see
+  [`artifacts/kstuff/README.md`](artifacts/kstuff/README.md) for the manual
   command, build provenance and credits.
 - **No-TF trade-off:** this is still the no-TF build (no full hardware-DR/crypto
   hook parity); the P3 hooks use the `auth sm sx` lock-poison/emulation path
   instead of kernel-text int3 patches, the clean P3 build leaves crypt hooks
   off (upstream `8823d230` behavior), and adds `SYS_mprotect` widening for
-  libretro cores. HEN's ShellUI/Toolbox bridge can be offline on some boots
-  (`shellui:false`); reloading HEN or using the Host/Tester flow can restore it.
+  libretro cores. nexHEN's ShellUI/Toolbox bridge can be offline on some boots;
+  reload HEN or use nexHEN's Toolbox **Reload ShellUI** to restore it.
 - **Alpha risk unchanged:** the Safe Mode/user-data-loss warning above still
   applies.
 
@@ -361,8 +399,9 @@ that boot. Remember HEN is per-boot, so after rebooting repeat from step 4.
 | User's Guide page does not load | Check the PS5 DNS is exactly your PC IP; check PC firewall allows UDP 53 + TCP 443; confirm `host.py` is still running |
 | Certificate warning | Accept/continue the self-signed certificate. It is bundled in `certs/localhost.pem` |
 | `Jailbreak failed` / tail miss | **Normal known limitation.** Close and reopen User's Guide, then press **Jailbreak** again. It may take several attempts. If the host log shows `submitR2=-1` / `errno=35`, or you have retried several times on one boot, do a normal PS power-cycle — see [F.A.Q.](#faq) |
-| `Load HEN` does not work | Check the host terminal for `AUTO-HEN` lines and make sure `artifacts/aniketoshen-1400/bootstrapper.elf` is unpacked; after it says **sent**, back out to Home |
-| HEN overlay/Toolbox missing | Back out of User’s Guide to Home and wait ~10 s — the daemon injects Toolbox only when no app is running. If the log says `Toolbox not ready after 45 s`, Guide stayed open too long. Check ports 9021/9048; HEN can be reloaded while 9021 is alive |
+| `Load HEN` does not work | Check the host terminal for `AUTO-HEN` lines and that `artifacts/nexhen/bootstrapper.elf` exists (2,108,872 bytes, SHA-256 `7ca88ac3…e131b`); after it says **sent**, back out to Home |
+| HEN Toolbox missing | Back out of User’s Guide to Home and wait ~10 s. Check ports 9021 (jailbreak) and 9028/3232 (nexHEN daemon); HEN can be reloaded while 9021 is alive. Use nexHEN’s Toolbox **Reload ShellUI** if the Toolbox bridge dropped |
+| FPKG installs but the game fails with `CE-100096-6` | Known 14.10 limitation — the patch installs, but fake-SELF launch is unverified on 14.10. See [Switching to nexHEN](#switching-to-nexhen) |
 | Safe Mode after power-cycle / only Reset available | **Known alpha risk — reset/reinstall deletes all user content.** The current bootstrapper flushes writes, restores `/system`/`/system_ex` read-only and skips built-in kstuff on 14.x. Capture the error code/photo and report in an issue. Try Sony’s non-destructive recovery first if options are available (power off 20 min, Clear Cache, Rebuild Database, Repair Console Storage). If only **Reset PS5 (Reinstall System Software)** is selectable, all user data will be erased |
 | Another app cannot reach the internet | Restore PS5 DNS to **Automatic** after HEN is loaded |
 | Unsupported firmware | Only **14.00** and **14.10** are supported |
@@ -385,8 +424,8 @@ User's Guide WebView
   └─ Inkjet page
        ├─ Jailbreak → probe757 (14.00) / probe1410 (14.10)
        │                → kernel R/W, Debug Settings, elfldr TCP :9021
-       └─ Load HEN → bootstrapper.elf
-                       → AniketosHEN util + daemon + Toolbox + Home overlay
+       └─ Load HEN → P3 kstuff, then nexHEN (artifacts/nexhen/bootstrapper.elf)
+                       → Toolbox + home overlay/folders + FTP + plugins
 ```
 
 <details>
@@ -397,7 +436,9 @@ User's Guide WebView
 - The stale-GPU-PTE path gives kernel read/write, patches Debug Settings, unlocks
   `jitshm`, and executes a real ELF64 loader.
 - `probe757`/`probe1410` leave stock `elfldr-v0.28` listening on TCP 9021.
-- `Load HEN` sends/boots the source-rebuilt **AniketosHEN** bootstrapper.
+- `Load HEN` sends the P3 kstuff, then boots **nexHEN v1.10** (`nexHEN-PS5.elf`)
+  over the same loader; nexHEN takes over TCP 9021 with its own elfldr and
+  skips its bundled (13.60-capped) kstuff because the kernel is already patched.
 - `probe757` scans all matching fd-table pages and injects/restores every target
   (multi-target), which removes the old single-table-page miss.
 - `artifacts/kstuff/kstuff-ng-14.00-notf-fpkgp2-p3.elf` is the experimental
@@ -425,6 +466,9 @@ Built on the work of the PS5 homebrew community:
 - **mja00** — stale-GPU-PTE / PF_ROUTE KASLR writeup, stability ideas, and the
   `kstuff-ng` `feat/14.00-no-tf` branch / P2 FPKG + P3 FSELF hooks
 - **xS3Cx / AniketosHEN** — **AlexZero**, **Andriushka.exe (`negus_fire`)** and contributors
+  (previous bundled HEN; its shellui-reset helper is still shipped)
+- **ItsJokerZz / nexHEN** — bundled HEN, GPL-3.0-or-later (see
+  [`artifacts/nexhen/`](artifacts/nexhen/) and the upstream repository)
 - **EchoStretch, Drakmor, Pharaoh2k, ArkSama and Fuuko** — kstuff-ng (built on
   sleirsgoevy's original kstuff)
 - **thelogicalgate / PS5-TLG-Jailbreak** — bundling/distributing the prebuilt

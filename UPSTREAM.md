@@ -13,8 +13,8 @@ fd17 probe realignment) directly on the probes. Debug-Menu was later trimmed to
 standard Debug Settings only; Kraken is maintained independently as the
 community jailbreak/HEN distribution. The engine repo contains the probe
 history, calibration notes, evidence logs and kernel research; this repo
-vendors only the runtime files needed by Inkjet + AniketosHEN so end users get
-a small, clear folder to run.
+vendors only the runtime files needed by Inkjet + the HEN (nexHEN v1.10) so end
+users get a small, clear folder to run.
 
 ## Vendored runtime files
 
@@ -22,11 +22,17 @@ a small, clear folder to run.
 - `document/en/ps5/src/**` (runtime engine + `payload.probe757.js` / `payload.probe1410.js` + `probe757_payload.elf`)
 - `host.py`, `scripts/fakedns.py`, `scripts/probe_retry.py` (`host.py` now auto-sends the P3 kstuff ELF to TCP 9021 before the bootstrapper on Load HEN; `--no-kstuff` disables)
 - `Tester/server.py`, `Tester/README.md`
-- `artifacts/aniketoshen-1400/bootstrapper.elf.lzma` (auto-unpacked to `.elf` on first use)
+- `artifacts/nexhen/bootstrapper.elf` — bundled HEN payload, set as `AUTO_HEN_DEFAULT` in `host.py` and `DEFAULT_BOOTSTRAPPER` in `Tester/server.py`
+- `artifacts/aniketoshen-1400/bootstrapper.elf.lzma` (previous HEN; no longer pushed, kept for reference, auto-unpacked to `.elf` on first use)
 - `artifacts/kstuff/**` (optional experimental kstuff-ng no-TF payload, license and verification notes)
 - `artifacts/retroarch/**` (RetroArch v4.7.0-beta-4 14.00 folder build notes, libc hash fix, `mount-retro.elf` and checksums; full ZIP is a v1.1.0 release asset)
 
-## Bundled bootstrapper
+## Bundled bootstrapper (previous HEN, kept for reference)
+
+`artifacts/nexhen/bootstrapper.elf` is now the pushed payload: nexHEN v1.10,
+2,108,872 bytes, SHA-256 `7ca88ac3bb30e45476188df820c33b652bb245baf06f8c910ea5a714c26e131b`,
+GPL-3.0 — see `artifacts/nexhen/README.md`. The AniketosHEN port below is no
+longer sent by `host.py`/`Tester/server.py`; its shellui-reset helper still is.
 
 - `bootstrapper.elf.lzma` — 8,260,598 bytes, LZMA-compressed source-rebuilt AniketosHEN bootstrapper (adds no-TF kstuff process detection)
 - Unpacked `bootstrapper.elf` SHA-1: `8c9efcc4341ddda0cbd9c26cfbef48c92cde47e4` (also recorded in `artifacts/aniketoshen-1400/bootstrapper.elf.sha1`)
@@ -46,8 +52,10 @@ a small, clear folder to run.
   (`-fuse-ld=lld --image-base=0`, `secflags_compat.c` shim, and the no-TF
   `SYS_mprotect` `vm_map` `max_protection` widening hook).
 - GPL-3.0; see `artifacts/kstuff/LICENSE`, `README.md` and `VERIFICATION.md`.
-- `host.py` auto-sends this P3 ELF raw over TCP `9021` before the AniketosHEN
-  bootstrapper on Load HEN (`--no-kstuff` disables); Tester/server.py and manual
+- `host.py` auto-sends this P3 ELF raw over TCP `9021` before the **nexHEN**
+  bootstrapper on Load HEN (`--no-kstuff` disables). Required order: nexHEN's
+  bundled kstuff-ng is 13.60-capped and skips itself on 14.x, and it only skips
+  cleanly because this P3 already patched `mprotect`. Tester/server.py and manual
   flows can still send it after Jailbreak, then load HEN.
 - Verified on retail 14.00 (2026-12-22): RetroArch core loading fixed and
   verified (NES, SNES, GB/GBA, Genesis, Nintendo DS via melonDS DS + DeSmuME,
